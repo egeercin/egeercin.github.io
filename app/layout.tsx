@@ -3,7 +3,6 @@ import { Manrope, Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 import ThemeScript from "@/components/ThemeScript";
-import VisitorGlobe from "@/components/VisitorGlobe";
 
 const body = Manrope({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap" });
@@ -35,10 +34,7 @@ export default function RootLayout({
         <ThemeScript />
         <div className="shell">
           <Sidebar />
-          <div className="content">
-            <main>{children}</main>
-            <VisitorGlobe />
-          </div>
+          <main className="content">{children}</main>
         </div>
       </body>
     </html>

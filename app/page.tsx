@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { projects, recentlyRead } from "@/lib/data";
 import HeroCanvas from "@/components/HeroCanvas";
+import VisitorGlobe from "@/components/VisitorGlobe";
 import { projectHref } from "@/components/ProjectTile";
 
 const STATUS = { ongoing: "building", complete: "completed" } as const;
@@ -105,6 +106,8 @@ export default function Home() {
           </dl>
         </section>
       </div>
+
+      <VisitorGlobe />
     </div>
   );
 }

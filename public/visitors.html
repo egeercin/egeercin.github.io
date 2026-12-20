@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <title>Visitor map</title>
-<!-- links in the widget open in a new tab, not inside the frame -->
-<base target="_blank">
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
   /* the widget sizes itself to this box */
@@ -19,6 +17,16 @@
      sandboxed frame, so its code cannot reach the rest of the site. -->
 <div id="globe"><script type="text/javascript" id="mmvst_globe" src="https://mapmyvisitors.com/globe.js?d=Cn3Pb-xW6CMeVAxPXfA8zt9N4g3nK1WZy_nVjWQ0otU"></script></div>
 <script>
+  // The widget wraps the globe in a link to its own site, and sets the address
+  // again when its data arrives. Drop it each time, so the globe is not a link.
+  function unlink() {
+    document.querySelectorAll("a[href]").forEach(function (a) { a.removeAttribute("href"); });
+  }
+  new MutationObserver(unlink).observe(document.documentElement, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ["href"],
+  });
+  unlink();
+
   // Visitors who ask for reduced motion get a still globe.
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     addEventListener("load", function () {
