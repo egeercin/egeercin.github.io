@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Visitor map</title>
+<!-- links in the widget open in a new tab, not inside the frame -->
+<base target="_blank">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  /* the widget sizes itself to this box */
+  #globe { width: 160px; margin: 0 auto; }
+  /* violet map; the visitor dots keep their own green */
+  .mmvst_map_f, .mmvst_map_b { filter: hue-rotate(50deg); }
+</style>
+</head>
+<body>
+<!-- MapMyVisitors globe. Shown through components/VisitorGlobe.tsx in a
+     sandboxed frame, so its code cannot reach the rest of the site. -->
+<div id="globe"><script type="text/javascript" id="mmvst_globe" src="https://mapmyvisitors.com/globe.js?d=Cn3Pb-xW6CMeVAxPXfA8zt9N4g3nK1WZy_nVjWQ0otU"></script></div>
+<script>
+  // Visitors who ask for reduced motion get a still globe.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    addEventListener("load", function () {
+      setTimeout(function () {
+        var $ = window.globe_jq;
+        if ($ && $.fn.velocity) $(".mmvst_map_f, .mmvst_map_b, .mmvst_dots").velocity("pause", true);
+      }, 1000);
+    });
+  }
+</script>
+</body>
+</html>

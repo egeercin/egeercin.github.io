@@ -867,6 +867,10 @@ a { color: inherit; text-decoration: none; }
   .case-section { padding-top: 2.8rem; }
 }
 
+/* visitor globe: color-scheme keeps the frame see-through in dark mode */
+.visitor-globe { display: flex; justify-content: center; padding: 0 1.5rem 2.5rem; }
+.visitor-globe iframe { display: block; border: 0; color-scheme: light; }
+
 @media (prefers-reduced-motion: reduce) {
   .route-fade,
   .stage-current,
