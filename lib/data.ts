@@ -2,9 +2,9 @@ export const siteConfig = {
   name: "Ege Ercin",
   title: "Ege Ercin",
   description: "ECE student at the University of Toronto, designing tools for the future.",
-  email: "egepoyrazhope@gmail.com",
+  email: "ege.ercin@mail.utoronto.ca",
   github: "https://github.com/egeercin",
-  linkedin: "https://linkedin.com/in/egeercin",
+  linkedin: "https://linkedin.com/in/ege-ercin",
   location: "Toronto, ON",
 };
 

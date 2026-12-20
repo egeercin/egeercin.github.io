@@ -17,7 +17,8 @@
 /* ─────────────────────────────────────────────────────────────
    Tokens
    Quiet monochrome shell; one loud signal colour (jarabana orange)
-   reserved for live state, counts and key phrases.
+   reserved for counts and key phrases. Live dots are green, and the
+   landing hero swaps the signal colour for violet (see .hero).
    ───────────────────────────────────────────────────────────── */
 :root {
   color-scheme: dark;
@@ -29,6 +30,7 @@
   --border-strong: #2c2c2a;
   --signal: #ff5a1f;
   --signal-ink: #140600;
+  --live: #34d399;
 
   /* project tiles stay dark in both themes */
   --tile-bg: #0f0f0e;
@@ -53,6 +55,7 @@
   --border: #e3e1da;
   --border-strong: #cfccc3;
   --signal: #e8470f;
+  --live: #12955f;
 }
 
 * { box-sizing: border-box; }
@@ -518,14 +521,14 @@ a { color: inherit; text-decoration: none; }
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--signal);
+  background: var(--live);
 }
 .live-dot::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: var(--signal);
+  background: var(--live);
   animation: livePulse 2s var(--ease) infinite;
 }
 @keyframes livePulse {
@@ -583,6 +586,12 @@ a { color: inherit; text-decoration: none; }
    Landing: particle hero
    ───────────────────────────────────────────────────────────── */
 .hero {
+  --signal: #a78bfa;
+  --signal-ink: #12082b;
+  /* the drifting light behind the particles, read by HeroCanvas */
+  --glow: #7c3aed;
+  --glow-deep: #3b1a86;
+  --glow-bright: #a855f7;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -593,6 +602,13 @@ a { color: inherit; text-decoration: none; }
   min-height: 100svh;
   padding: 6.5rem 4rem 4rem;
   border-bottom: 1px solid var(--border);
+}
+:root.light .hero {
+  --signal: #6d35d9;
+  --signal-ink: #ffffff;
+  --glow: #a78bfa;
+  --glow-deep: #c4b5fd;
+  --glow-bright: #e0b8fd;
 }
 .hero-canvas {
   position: absolute;

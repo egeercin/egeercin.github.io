@@ -10,7 +10,7 @@ export const metadata = {
 const channels = [
   { label: "email", value: siteConfig.email, href: `mailto:${siteConfig.email}`, external: false },
   { label: "github", value: "github.com/egeercin", href: siteConfig.github, external: true },
-  { label: "linkedin", value: "linkedin.com/in/egeercin", href: siteConfig.linkedin, external: true },
+  { label: "linkedin", value: "linkedin.com/in/ege-ercin", href: siteConfig.linkedin, external: true },
 ];
 
 export default function Contact() {

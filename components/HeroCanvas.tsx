@@ -3,12 +3,12 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Landing-page visual: a slow ember gradient (three drifting light sources)
+ * Landing-page visual: a slow violet gradient (three drifting light sources)
  * under a field of particles that follow a gentle flow field and link up when
  * they pass close, like a circuit or a small neural net. The pointer pushes
  * particles away and lights the links near it in the signal colour.
  *
- * - Colours come from the theme's CSS variables, re-read on theme change.
+ * - Colours come from the CSS variables on .hero, re-read on theme change.
  * - Pauses when scrolled out of view or the tab is hidden.
  * - prefers-reduced-motion: draws one still frame and never animates.
  */
@@ -19,7 +19,7 @@ function hexToRgb(hex: string): [number, number, number] {
   const h = hex.trim().replace("#", "");
   const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
   const n = parseInt(full, 16);
-  if (Number.isNaN(n)) return [255, 90, 31];
+  if (Number.isNaN(n)) return [167, 139, 250];
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
@@ -42,12 +42,22 @@ export default function HeroCanvas() {
     let t = Math.random() * 1000;
     const pointer = { x: -9999, y: -9999, active: false };
 
-    let theme = { fg: [236, 235, 231], signal: [255, 90, 31], light: false };
+    let theme = {
+      fg: [236, 235, 231],
+      signal: [167, 139, 250],
+      glow: [124, 58, 237],
+      glowDeep: [59, 26, 134],
+      glowBright: [168, 85, 247],
+      light: false,
+    };
     const readTheme = () => {
-      const cs = getComputedStyle(document.documentElement);
+      const cs = getComputedStyle(canvas);
       theme = {
         fg: hexToRgb(cs.getPropertyValue("--foreground") || "#ecebe7"),
-        signal: hexToRgb(cs.getPropertyValue("--signal") || "#ff5a1f"),
+        signal: hexToRgb(cs.getPropertyValue("--signal") || "#a78bfa"),
+        glow: hexToRgb(cs.getPropertyValue("--glow") || "#7c3aed"),
+        glowDeep: hexToRgb(cs.getPropertyValue("--glow-deep") || "#3b1a86"),
+        glowBright: hexToRgb(cs.getPropertyValue("--glow-bright") || "#a855f7"),
         light: document.documentElement.classList.contains("light"),
       };
     };
@@ -79,17 +89,13 @@ export default function HeroCanvas() {
     const rgba = (c: number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
     const drawGradient = () => {
-      const [r, g, b] = theme.signal;
-      // a dark ember multiplies to a muddy mauve on the light theme
-      const ember = theme.light ? [255, 170, 120] : [Math.round(r * 0.55), Math.round(g * 0.25), Math.round(b * 0.15)];
-      const amber = [255, Math.min(255, g + 90), Math.min(255, b + 40)];
       const k = theme.light ? 0.55 : 1;
 
       // three slow light sources orbiting the upper-right of the hero
       const blobs = [
-        { x: 0.78 + 0.08 * Math.sin(t * 0.00021), y: 0.3 + 0.1 * Math.cos(t * 0.00017), rad: 0.62, c: theme.signal, a: 0.5 },
-        { x: 0.55 + 0.12 * Math.cos(t * 0.00013), y: 0.62 + 0.08 * Math.sin(t * 0.00019), rad: 0.5, c: ember, a: 0.55 },
-        { x: 0.92 + 0.05 * Math.sin(t * 0.00027 + 2), y: 0.75 + 0.1 * Math.sin(t * 0.00011), rad: 0.42, c: amber, a: 0.32 },
+        { x: 0.78 + 0.08 * Math.sin(t * 0.00021), y: 0.3 + 0.1 * Math.cos(t * 0.00017), rad: 0.62, c: theme.glow, a: 0.5 },
+        { x: 0.55 + 0.12 * Math.cos(t * 0.00013), y: 0.62 + 0.08 * Math.sin(t * 0.00019), rad: 0.5, c: theme.glowDeep, a: 0.55 },
+        { x: 0.92 + 0.05 * Math.sin(t * 0.00027 + 2), y: 0.75 + 0.1 * Math.sin(t * 0.00011), rad: 0.42, c: theme.glowBright, a: 0.32 },
       ];
 
       ctx.globalCompositeOperation = theme.light ? "multiply" : "lighter";
