@@ -2,10 +2,10 @@
 <title>Top view of the louvred pergola</title>
 <rect width="1120" height="960" fill="#0f0f0e"/>
 <rect x="118" y="64" width="864.0" height="768.0" fill="#191917"/>
-<rect x="219.4" y="137.1" width="109.7" height="36.6" rx="4" fill="#ff5a1f"/>
-<rect x="171.2" y="195.3" width="36.6" height="109.7" rx="4" fill="#ff5a1f"/>
-<rect x="171.2" y="591.0" width="36.6" height="108.1" rx="4" fill="#ff5a1f"/>
-<rect x="219.4" y="715.6" width="109.7" height="36.6" rx="4" fill="#ff5a1f"/>
+<rect x="219.4" y="137.1" width="109.7" height="36.6" rx="4" fill="#a78bfa"/>
+<rect x="171.2" y="195.3" width="36.6" height="109.7" rx="4" fill="#a78bfa"/>
+<rect x="171.2" y="591.0" width="36.6" height="108.1" rx="4" fill="#a78bfa"/>
+<rect x="219.4" y="715.6" width="109.7" height="36.6" rx="4" fill="#a78bfa"/>
 <line x1="124.4" x2="399.6" y1="70.0" y2="70.0" stroke="#8b8982" stroke-opacity=".62" stroke-width="3"/>
 <line x1="124.4" x2="399.6" y1="82.0" y2="82.0" stroke="#8b8982" stroke-opacity=".62" stroke-width="3"/>
 <line x1="124.4" x2="399.6" y1="94.0" y2="94.0" stroke="#8b8982" stroke-opacity=".62" stroke-width="3"/>
@@ -240,7 +240,7 @@
 <path d="M118 870.0H982.0M118 863.0v14M982.0 863.0v14M74 64V832.0M67 64h14M67 832.0h14" fill="none" stroke="#a9a7a0" stroke-width="1.5"/>
 <text x="550.0" y="896.0" font-size="19" fill="#f4f2ed" text-anchor="middle">13.5 m</text>
 <text transform="translate(58 448.0) rotate(-90)" font-size="19" fill="#f4f2ed" text-anchor="middle">12.0 m</text>
-<rect x="118" y="918" width="16" height="16" rx="2" fill="#ff5a1f"/><text x="143" y="932" font-size="18" fill="#a9a7a0">Bench</text>
+<rect x="118" y="918" width="16" height="16" rx="2" fill="#a78bfa"/><text x="143" y="932" font-size="18" fill="#a9a7a0">Bench</text>
 <rect x="238" y="918" width="16" height="16" rx="2" fill="#1d3f7a"/><text x="263" y="932" font-size="18" fill="#a9a7a0">Solar panel</text>
 <rect x="403" y="918" width="16" height="16" rx="2" fill="#f4f2ed"/><text x="428" y="932" font-size="18" fill="#a9a7a0">Post</text>
 <rect x="508" y="918" width="16" height="16" rx="2" fill="#8b8982"/><text x="533" y="932" font-size="18" fill="#a9a7a0">Louvre</text>

@@ -16,9 +16,8 @@
 
 /* ─────────────────────────────────────────────────────────────
    Tokens
-   Quiet monochrome shell; one loud signal colour (jarabana orange)
-   reserved for counts and key phrases. Live dots are green, and the
-   landing hero swaps the signal colour for violet (see .hero).
+   Quiet monochrome shell; one signal colour, violet, used for
+   key phrases, counts, buttons, hovers and focus. Live dots are green.
    ───────────────────────────────────────────────────────────── */
 :root {
   color-scheme: dark;
@@ -28,8 +27,8 @@
   --muted-strong: #a6a49e;
   --border: #1c1c1b;
   --border-strong: #2c2c2a;
-  --signal: #ff5a1f;
-  --signal-ink: #140600;
+  --signal: #a78bfa;
+  --signal-ink: #12082b;
   --live: #34d399;
 
   /* project tiles stay dark in both themes */
@@ -38,6 +37,7 @@
   --tile-art-strong: #d9d6cf;
   --tile-text: #f4f2ed;
   --tile-text-muted: #a9a7a0;
+  --tile-signal: #a78bfa;
 
   --font-body: var(--font-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-display: var(--font-bricolage), var(--font-body);
@@ -54,7 +54,8 @@
   --muted-strong: #47463f;
   --border: #e3e1da;
   --border-strong: #cfccc3;
-  --signal: #e8470f;
+  --signal: #6d35d9;
+  --signal-ink: #ffffff;
   --live: #12955f;
 }
 
@@ -489,7 +490,7 @@ a { color: inherit; text-decoration: none; }
   font-weight: 600;
   color: var(--tile-text-muted);
 }
-.tile-status.status-ongoing { color: var(--signal); }
+.tile-status.status-ongoing { color: var(--tile-signal); }
 
 .project-text { margin-top: 1.1rem; }
 .project-desc { margin: 0; font-size: 0.95rem; line-height: 1.7; color: var(--muted-strong); max-width: 44rem; }
@@ -586,8 +587,6 @@ a { color: inherit; text-decoration: none; }
    Landing: particle hero
    ───────────────────────────────────────────────────────────── */
 .hero {
-  --signal: #a78bfa;
-  --signal-ink: #12082b;
   /* the drifting light behind the particles, read by HeroCanvas */
   --glow: #7c3aed;
   --glow-deep: #3b1a86;
@@ -604,8 +603,6 @@ a { color: inherit; text-decoration: none; }
   border-bottom: 1px solid var(--border);
 }
 :root.light .hero {
-  --signal: #6d35d9;
-  --signal-ink: #ffffff;
   --glow: #a78bfa;
   --glow-deep: #c4b5fd;
   --glow-bright: #e0b8fd;

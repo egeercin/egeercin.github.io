@@ -4,7 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import AiHardware from "@/components/AiHardware";
 
 // The bio appears one word at a time. "word-key" words are highlighted;
-// "word-signal" words are orange.
+// "word-signal" words are violet.
 const BIO: [word: string, tone?: "word-key" | "word-signal"][] = [
   ..."I'm Ege, a first-year ECE student at U of T. I build".split(" ").map((w): [string] => [w]),
   ["circuits,", "word-key"],
