@@ -1,5 +1,5 @@
 /** Requests to the site's Worker (worker/), which does everything a static site can't. */
-const URL = process.env.NEXT_PUBLIC_AI_URL ?? "https://egeercin-ai.skulegames.workers.dev";
+const URL = process.env.NEXT_PUBLIC_AI_URL ?? "https://egeercin-ai.egeercin.workers.dev";
 
 export class WorkerError extends Error {
   /** Set when a message limit was reached, so asking again won't help. */
