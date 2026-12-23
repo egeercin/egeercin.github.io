@@ -5,7 +5,7 @@
  */
 import type { Inventory, Part } from "@/lib/arsenal";
 
-const URL = process.env.NEXT_PUBLIC_AI_URL ?? "https://egeercin-ai.skulegames.workers.dev";
+const URL = process.env.NEXT_PUBLIC_AI_URL ?? "https://egeercin-ai.egeercin.workers.dev";
 
 export interface Message {
   role: "user" | "assistant";
