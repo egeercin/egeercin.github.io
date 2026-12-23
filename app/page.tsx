@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { projects, recentlyRead } from "@/lib/data";
 import HeroCanvas from "@/components/HeroCanvas";
+import HeroSecret from "@/components/HeroSecret";
 import VisitorGlobe from "@/components/VisitorGlobe";
 import { projectHref } from "@/components/ProjectTile";
 
@@ -16,6 +17,7 @@ export default function Home() {
     <div className="landing">
       <section className="hero" aria-labelledby="hero-title">
         <HeroCanvas />
+        <HeroSecret />
 
         <div className="hero-inner">
           <p className="hero-kicker">Electrical &amp; Computer Engineering · University of Toronto</p>

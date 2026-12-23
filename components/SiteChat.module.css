@@ -1,0 +1,110 @@
+/* Public chat, in the corner of every page. Tokens live in globals.css. */
+.launcher {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 20;
+  min-height: 44px;
+  padding: 0.6rem 1.05rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--background) 80%, transparent);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.launcher:hover { color: var(--signal); border-color: var(--signal); }
+
+/* the hidden login has the page to itself */
+:global(body:has(.hero[data-secret])) .launcher { visibility: hidden; }
+
+.panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: min(36rem, calc(100dvh - 3rem));
+  padding: 1.3rem;
+  background: var(--background);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  animation: arrive 0.35s var(--ease);
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.quiet {
+  padding: 0.35rem 0;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--muted-strong);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s var(--ease);
+}
+.quiet:hover { color: var(--foreground); }
+
+.log {
+  flex: 1;
+  min-height: 0;
+  margin: 0.9rem 0 1.1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+}
+.log p { margin: 0 0 0.9rem; }
+.log p:last-child { margin-bottom: 0; }
+.intro, .thinking { color: var(--muted-strong); }
+.question { font-weight: 600; color: var(--foreground); }
+.reply { line-height: 1.7; white-space: pre-line; color: var(--muted-strong); }
+.log .question:not(:first-child) { padding-top: 0.9rem; border-top: 1px solid var(--border); }
+
+.starters { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--border); }
+.starters li { border-top: 1px solid var(--border); }
+.starters button {
+  width: 100%;
+  padding: 0.7rem 0;
+  font: inherit;
+  text-align: left;
+  color: var(--foreground);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.2s var(--ease);
+}
+.starters button:hover { color: var(--signal); }
+
+.error { --error: #f87171; color: var(--error); }
+:global(:root.light) .error { --error: #b91c1c; }
+
+.form { display: flex; gap: 0.6rem; }
+.form input { min-width: 0; }
+.form button:disabled { opacity: 0.45; cursor: default; }
+.left { margin: 0.75rem 0 0; font-size: 0.8rem; color: var(--muted-strong); }
+
+@media (max-width: 640px) {
+  .launcher { right: 1rem; bottom: 1rem; }
+  .panel { right: 1rem; bottom: 1rem; }
+  /* iOS zooms into inputs smaller than this */
+  .form input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; }
+}

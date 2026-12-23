@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope, Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
+import SiteChat from "@/components/SiteChat";
 import ThemeScript from "@/components/ThemeScript";
 
 const body = Manrope({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -36,6 +37,7 @@ export default function RootLayout({
           <Sidebar />
           <main className="content">{children}</main>
         </div>
+        <SiteChat />
       </body>
     </html>
   );
