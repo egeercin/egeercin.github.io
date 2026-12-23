@@ -3,32 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  STORAGE_KEY,
-  checkRepo,
+  applyChange,
+  fromBackup,
   isLow,
-  merge,
-  open,
-  parseInventory,
-  restore,
+  login,
   safeLink,
-  seal,
-  serialize,
+  saveChange,
   session,
-  syncInventory,
-  type Inventory,
+  toBackup,
+  type Change,
   type Part,
-  type Vault,
-  type VaultKey,
+  type Session,
 } from "@/lib/arsenal";
-import { applyProposals, checkCode } from "@/lib/assistant";
+import { toChange } from "@/lib/assistant";
 import ArsenalAssistant from "./ArsenalAssistant";
 import s from "./Arsenal.module.css";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 /**
- * Private parts inventory. See lib/arsenal.ts for how it is stored. The login
- * is on the home page (HeroSecret); leaving or reloading this page locks it.
+ * Private parts list. See lib/arsenal.ts for who can do what. The login is on
+ * the home page (HeroSecret); leaving or reloading this page locks it.
  */
 export default function Arsenal() {
   const router = useRouter();
@@ -44,27 +39,20 @@ export default function Arsenal() {
   const lock = useCallback(() => router.push("/"), [router]);
 
   if (!unlocked) return <div className="page" />;
-  return <Bench initial={unlocked.vault} vaultKey={unlocked.key} onLock={lock} />;
+  return <Bench initial={unlocked} onLock={lock} />;
 }
 
-// ─── Inventory ───────────────────────────────────────────────────────────────
+// ─── Parts list ──────────────────────────────────────────────────────────────
 
-function Bench({
-  initial,
-  vaultKey,
-  onLock,
-}: {
-  initial: Vault;
-  vaultKey: VaultKey;
-  onLock: () => void;
-}) {
-  const [vault, setVault] = useState(initial);
-  const latest = useRef(initial);
-  const alive = useRef(true);
-  const writes = useRef<Promise<void>>(Promise.resolve());
-  const timer = useRef<number | undefined>(undefined);
-  const syncing = useRef(false);
-  const syncAgain = useRef(false);
+function Bench({ initial, onLock }: { initial: Session; onLock: () => void }) {
+  const { password } = initial;
+  const canEdit = initial.role === "admin";
+
+  const [parts, setParts] = useState(initial.parts);
+  const latest = useRef(initial.parts); // what is on screen
+  const saved = useRef(initial.parts); // what the server has
+  const pending = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
 
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -72,119 +60,62 @@ function Bench({
   const [category, setCategory] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
   const [editing, setEditing] = useState<Part | "new" | null>(null);
-  const [showSync, setShowSync] = useState(false);
-  const [showAi, setShowAi] = useState(false);
 
-  /** Update memory now, then write to disk in order. */
-  const store = useCallback(
-    (next: Vault) => {
-      latest.current = next;
-      setVault(next);
-      writes.current = writes.current.then(async () => {
-        try {
-          localStorage.setItem(STORAGE_KEY, await seal(next, vaultKey));
-        } catch {
-          setError("Couldn't save on this device. Export a backup before closing the page.");
-        }
-      });
-    },
-    [vaultKey],
-  );
+  const show = useCallback((next: Part[]) => {
+    latest.current = next;
+    setParts(next);
+  }, []);
 
-  const runSync = useCallback(async () => {
-    if (syncing.current) {
-      syncAgain.current = true;
-      return;
-    }
-    syncing.current = true;
-    try {
-      do {
-        syncAgain.current = false;
-        const { sync, inventory } = latest.current;
-        if (!sync) break;
-        setStatus("syncing…");
-        const merged = await syncInventory(sync, inventory);
-        // disconnected or locked while waiting
-        if (!alive.current || !latest.current.sync) break;
-        // edits made while waiting are kept, and pushed by the next round
-        const now = merge(latest.current.inventory, merged);
-        if (serialize(now) !== serialize(latest.current.inventory)) {
-          store({ ...latest.current, inventory: now });
-        }
-        setError("");
-        setStatus("synced");
-      } while (syncAgain.current);
-    } catch (e) {
-      setStatus("not synced");
-      setError(message(e));
-    } finally {
-      syncing.current = false;
-    }
-  }, [store]);
-
-  const change = (inventory: Inventory) => {
-    store({ ...latest.current, inventory });
-    if (!latest.current.sync) return;
-    setStatus("syncing…");
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(runSync, 1200);
-  };
-
-  useEffect(() => {
-    alive.current = true;
-    runSync();
-    return () => {
-      alive.current = false;
-      window.clearTimeout(timer.current);
-    };
-  }, [runSync]);
-
-  // Another tab saved: fold its version in, so neither tab overwrites the other.
-  useEffect(() => {
-    const onStorage = async (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY && e.key !== null) return;
-      if (!e.newValue) return onLock();
+  /** Show an edit at once and save it in order. An edit that can't be saved is undone on screen. */
+  const change = (edit: Change) => {
+    show(applyChange(latest.current, edit));
+    pending.current++;
+    setStatus("saving…");
+    setError("");
+    queue.current = queue.current.then(async () => {
       try {
-        const theirs = await open(e.newValue, vaultKey);
-        const inventory = merge(latest.current.inventory, theirs.inventory);
-        const next = { ...theirs, inventory };
-        if (serialize(inventory) !== serialize(theirs.inventory)) store(next);
-        else {
-          latest.current = next;
-          setVault(next);
-        }
-      } catch {
-        onLock(); // re-created with a different passphrase
+        await saveChange(password, edit);
+        saved.current = applyChange(saved.current, edit);
+        setStatus("saved");
+      } catch (e) {
+        setStatus("");
+        setError(`That change wasn't saved. ${message(e)}`);
       }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [vaultKey, store, onLock]);
-
-  const { parts } = vault.inventory;
-
-  const savePart = (part: Part) => {
-    const inv = latest.current.inventory;
-    change({ ...inv, parts: [...inv.parts.filter((p) => p.id !== part.id), part] });
-  };
-
-  const adjust = (id: string, by: number) => {
-    const part = latest.current.inventory.parts.find((p) => p.id === id);
-    if (part) savePart({ ...part, qty: Math.max(0, part.qty + by), updatedAt: Date.now() });
-  };
-
-  const removePart = (id: string) => {
-    const inv = latest.current.inventory;
-    change({
-      parts: inv.parts.filter((p) => p.id !== id),
-      deleted: { ...inv.deleted, [id]: Date.now() },
+      if (--pending.current === 0) show(saved.current);
     });
   };
 
+  // Coming back to the page: pick up edits made on another device.
+  useEffect(() => {
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible" || pending.current) return;
+      try {
+        const fresh = await login(password);
+        if (pending.current) return; // edited while waiting
+        saved.current = fresh.parts;
+        show(fresh.parts);
+      } catch {
+        // keep what is on screen; the next edit reports any real problem
+      }
+    };
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (pending.current) e.preventDefault();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("beforeunload", onLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("beforeunload", onLeave);
+    };
+  }, [password, show]);
+
+  const adjust = (id: string, by: number) => {
+    const part = latest.current.find((p) => p.id === id);
+    if (part) change({ put: [{ ...part, qty: Math.max(0, part.qty + by), updatedAt: Date.now() }] });
+  };
+
   const exportBackup = () => {
-    const url = URL.createObjectURL(
-      new Blob([serialize(latest.current.inventory)], { type: "application/json" }),
-    );
+    const url = URL.createObjectURL(new Blob([toBackup(latest.current)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `arsenal-${new Date().toISOString().slice(0, 10)}.json`;
@@ -197,9 +128,9 @@ function Bench({
     e.target.value = "";
     if (!file) return;
     try {
-      const backup = parseInventory(await file.text());
-      change(restore(latest.current.inventory, backup));
-      setError("");
+      const put = fromBackup(await file.text(), latest.current);
+      if (put.length) change({ put });
+      else setStatus("nothing new in that backup");
     } catch {
       setError("That file isn't an arsenal backup.");
     }
@@ -241,7 +172,7 @@ function Bench({
           type="button"
           className={s.quiet}
           onClick={async () => {
-            await writes.current;
+            await queue.current;
             onLock();
           }}
         >
@@ -251,20 +182,23 @@ function Bench({
 
       <div className={s.head}>
         <h1 className="page-title">Arsenal</h1>
-        <button type="button" className="btn-signal" onClick={() => setEditing("new")}>
-          Add part
-        </button>
+        {canEdit ? (
+          <button type="button" className="btn-signal" onClick={() => setEditing("new")}>
+            Add part
+          </button>
+        ) : (
+          <span className={s.status}>view only</span>
+        )}
       </div>
 
       {error && <p role="alert" className={s.error}>{error}</p>}
 
-      {vault.aiCode && (
-        <ArsenalAssistant
-          code={vault.aiCode}
-          parts={parts}
-          onApply={(proposals) => change(applyProposals(latest.current.inventory, proposals))}
-        />
-      )}
+      <ArsenalAssistant
+        password={password}
+        canEdit={canEdit}
+        parts={parts}
+        onApply={(proposals) => change(toChange(proposals, latest.current))}
+      />
 
       {parts.length > 0 && (
         <div className={s.filters}>
@@ -302,7 +236,9 @@ function Bench({
 
       {parts.length === 0 ? (
         <p className="page-sub">
-          Nothing here yet. Add your first part, or import a backup below.
+          {canEdit
+            ? "Nothing here yet. Add your first part, or import a backup below."
+            : "Nothing here yet."}
         </p>
       ) : shown.length === 0 ? (
         <p className="page-sub">No parts match.</p>
@@ -313,9 +249,13 @@ function Bench({
             return (
               <li key={p.id} className={s.part}>
                 <div className={s.info}>
-                  <button type="button" className={s.name} onClick={() => setEditing(p)}>
-                    {p.name}
-                  </button>
+                  {canEdit ? (
+                    <button type="button" className={s.name} onClick={() => setEditing(p)}>
+                      {p.name}
+                    </button>
+                  ) : (
+                    <p className="row-title">{p.name}</p>
+                  )}
                   <p className="row-sub">
                     {[p.spec, p.partNumber, p.category].filter(Boolean).join(" · ")}
                     {link && (
@@ -330,22 +270,26 @@ function Bench({
                   {p.notes && <p className={s.notes}>{p.notes}</p>}
                 </div>
                 <span className={s.location}>{p.location}</span>
-                <div className={s.qty}>
-                  <button
-                    type="button"
-                    aria-label={`Use one ${p.name}`}
-                    disabled={p.qty === 0}
-                    onClick={() => adjust(p.id, -1)}
-                  >
-                    −
-                  </button>
+                <div className={canEdit ? s.qty : s.stock}>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      aria-label={`Use one ${p.name}`}
+                      disabled={p.qty === 0}
+                      onClick={() => adjust(p.id, -1)}
+                    >
+                      −
+                    </button>
+                  )}
                   <span className={isLow(p) ? s.low : undefined}>
                     {p.qty}
                     {isLow(p) && <small>low</small>}
                   </span>
-                  <button type="button" aria-label={`Add one ${p.name}`} onClick={() => adjust(p.id, 1)}>
-                    +
-                  </button>
+                  {canEdit && (
+                    <button type="button" aria-label={`Add one ${p.name}`} onClick={() => adjust(p.id, 1)}>
+                      +
+                    </button>
+                  )}
                 </div>
               </li>
             );
@@ -353,29 +297,18 @@ function Bench({
         </ul>
       )}
 
-      <div className={s.foot}>
-        <button type="button" className={s.quiet} onClick={() => setShowSync(true)}>
-          {vault.sync ? "sync settings" : "set up sync"}
-        </button>
-        {vault.sync && (
-          <button type="button" className={s.quiet} onClick={runSync}>
-            sync now
+      {canEdit && (
+        <div className={s.foot}>
+          <button type="button" className={s.quiet} onClick={exportBackup}>
+            export
           </button>
-        )}
-        <button type="button" className={s.quiet} onClick={() => setShowAi(true)}>
-          {vault.aiCode ? "assistant settings" : "set up assistant"}
-        </button>
-        <button type="button" className={s.quiet} onClick={exportBackup}>
-          export
-        </button>
-        <label className={s.quiet}>
-          import
-          <input type="file" accept="application/json,.json" onChange={importBackup} className="sr-only" />
-        </label>
-        <span role="status" className={s.status}>
-          {vault.sync ? status : "saved on this device only"}
-        </span>
-      </div>
+          <label className={s.quiet}>
+            import
+            <input type="file" accept="application/json,.json" onChange={importBackup} className="sr-only" />
+          </label>
+          <span role="status" className={s.status}>{status}</span>
+        </div>
+      )}
 
       {editing && (
         <PartDialog
@@ -383,38 +316,16 @@ function Bench({
           defaultCategory={activeCategory}
           categories={categories}
           locations={locations}
-          onSave={savePart}
-          onDelete={removePart}
+          onSave={(part) => change({ put: [part] })}
+          onDelete={(id) => change({ remove: [id] })}
           onClose={() => setEditing(null)}
-        />
-      )}
-      {showSync && (
-        <SyncDialog
-          vault={vault}
-          onConnect={(sync) => {
-            store({ ...latest.current, sync });
-            runSync();
-          }}
-          onDisconnect={() => {
-            window.clearTimeout(timer.current);
-            store({ ...latest.current, sync: null });
-            setError("");
-          }}
-          onClose={() => setShowSync(false)}
-        />
-      )}
-      {showAi && (
-        <AssistantDialog
-          connected={Boolean(vault.aiCode)}
-          onSave={(aiCode) => store({ ...latest.current, aiCode })}
-          onClose={() => setShowAi(false)}
         />
       )}
     </div>
   );
 }
 
-// ─── Dialogs ─────────────────────────────────────────────────────────────────
+// ─── Editing ─────────────────────────────────────────────────────────────────
 
 function Dialog({
   title,
@@ -531,148 +442,6 @@ function PartDialog({
               }}
             >
               delete
-            </button>
-          )}
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-function SyncDialog({
-  vault,
-  onConnect,
-  onDisconnect,
-  onClose,
-}: {
-  vault: Vault;
-  onConnect: (sync: { repo: string; token: string }) => void;
-  onDisconnect: () => void;
-  onClose: () => void;
-}) {
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const sync = {
-      repo: String(data.get("repo")).trim(),
-      token: String(data.get("token")).trim() || (vault.sync?.token ?? ""),
-    };
-    setError("");
-    setBusy(true);
-    try {
-      await checkRepo(sync);
-      onConnect(sync);
-      onClose();
-    } catch (err) {
-      setError(message(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog title="Sync with GitHub" onClose={onClose}>
-      <ol className={s.steps}>
-        <li>
-          Create a{" "}
-          <a href="https://github.com/new" target="_blank" rel="noopener noreferrer" className="inline-link">
-            new private repo
-          </a>
-          , for example <code>arsenal-data</code>.
-        </li>
-        <li>
-          Create a{" "}
-          <a
-            href="https://github.com/settings/personal-access-tokens/new"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-link"
-          >
-            fine-grained token
-          </a>{" "}
-          for only that repo, with Contents set to read and write.
-        </li>
-      </ol>
-      <form onSubmit={submit} className={s.form}>
-        <Field wide label="repo (owner/name)" name="repo" required pattern="[\w.\-]+/[\w.\-]+" title="owner/name" autoComplete="off" defaultValue={vault.sync?.repo} placeholder="you/arsenal-data" />
-        <Field wide label={vault.sync ? "token (leave empty to keep)" : "token"} name="token" type="password" autoComplete="off" required={!vault.sync} placeholder="github_pat_…" />
-        {error && <p role="alert" className={`${s.error} ${s.wide}`}>{error}</p>}
-        <div className={`${s.actions} ${s.wide}`}>
-          <button type="submit" disabled={busy} className="btn-plain">
-            {busy ? "checking…" : vault.sync ? "save" : "connect"}
-          </button>
-          <button type="button" className={s.quiet} onClick={onClose}>cancel</button>
-          {vault.sync && (
-            <button
-              type="button"
-              className={`${s.quiet} ${s.delete}`}
-              onClick={() => {
-                onDisconnect();
-                onClose();
-              }}
-            >
-              disconnect
-            </button>
-          )}
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-function AssistantDialog({
-  connected,
-  onSave,
-  onClose,
-}: {
-  connected: boolean;
-  onSave: (code: string | undefined) => void;
-  onClose: () => void;
-}) {
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const code = String(new FormData(e.currentTarget).get("code")).trim();
-    setError("");
-    setBusy(true);
-    try {
-      await checkCode(code);
-      onSave(code);
-      onClose();
-    } catch (err) {
-      setError(message(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog title="Assistant" onClose={onClose}>
-      <p className={s.panelNote}>
-        Finds parts, sorts them and adds pasted lists. Your parts list goes to Google&apos;s Gemma
-        model on Cloudflare with each question. Nothing is changed until you approve it.
-      </p>
-      <form onSubmit={submit} className={s.form}>
-        <Field wide label="access code" name="code" type="password" autoComplete="off" required autoFocus pattern="[\x21-\x7e]+" title="The code has no spaces" />
-        {error && <p role="alert" className={`${s.error} ${s.wide}`}>{error}</p>}
-        <div className={`${s.actions} ${s.wide}`}>
-          <button type="submit" disabled={busy} className="btn-plain">
-            {busy ? "checking…" : "turn on"}
-          </button>
-          <button type="button" className={s.quiet} onClick={onClose}>cancel</button>
-          {connected && (
-            <button
-              type="button"
-              className={`${s.quiet} ${s.delete}`}
-              onClick={() => {
-                onSave(undefined);
-                onClose();
-              }}
-            >
-              turn off
             </button>
           )}
         </div>

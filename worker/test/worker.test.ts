@@ -2,7 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import { Counts, networkOf } from "../src/counts.ts";
 import { askModel, worstCase, type Ask } from "../src/model.ts";
-import { allowedChanges, chatPrompt, inventoryText, readMessages, sortChanges } from "../src/prompts.ts";
+import { cleanChange, type Part } from "../src/part.ts";
+import { isAllowed } from "../src/config.ts";
+import { allowedChanges, chatPrompt, inventoryText, readMessages, sortChanges, withIds } from "../src/prompts.ts";
 
 const counts = () => {
   const db = new DatabaseSync(":memory:");
@@ -84,8 +86,8 @@ describe("what the model is sent", () => {
   });
 
   it("puts one part on each line, whatever its text holds", () => {
-    expect(inventoryText([{ name: "a|b\nc", qty: 3 }, null])).toBe("1|a b c|||||3|\n2|||||||");
-    expect(() => inventoryText(Array(2000).fill({ name: "x".repeat(100) }))).toThrow(/too many/);
+    expect(inventoryText([{ name: "a|b\nc", qty: 3 }, {}] as Part[])).toBe("1|a b c|||||3|\n2|||||||");
+    expect(() => inventoryText(Array(2000).fill({ name: "x".repeat(100) } as Part))).toThrow(/too many/);
   });
 
   it("lets through only the changes that were asked for", () => {
@@ -106,9 +108,39 @@ describe("what the model is sent", () => {
     expect(allowedChanges("merge", "x")).toEqual([]);
   });
 
+  it("turns line numbers into part ids, dropping ones that don't exist", () => {
+    const parts = [{ id: "a" }, { id: "b" }] as Part[];
+    expect(withIds([{ op: "delete", ref: 2 }, { op: "delete", ref: 9 }, { op: "update" }, { op: "add", set: { name: "x" } }], parts))
+      .toEqual([{ op: "delete", id: "b" }, { op: "add", set: { name: "x" } }]);
+  });
+
   it("tells the public chat about every project", () => {
     expect(chatPrompt).toContain("Hey Vital");
     expect(chatPrompt).toContain("Keychain Music Controller");
     expect(chatPrompt.length).toBeLessThan(16_000);
   });
+});
+
+describe("edits to the parts list", () => {
+  it("keeps known fields, tidied, and nothing else", () => {
+    const out = cleanChange({ put: [{ id: "a", name: " LED ", qty: "3.7", lowAt: -2, extra: 1 }], remove: ["b"] });
+    expect(out).toEqual({
+      put: [{ id: "a", name: "LED", category: "", spec: "", partNumber: "", location: "", qty: 3, lowAt: 0, link: "", notes: "", updatedAt: 0 }],
+      remove: ["b"],
+    });
+  });
+
+  it("refuses edits it can't save", () => {
+    for (const bad of [{ put: "x" }, { put: [null] }, { put: [{ id: "a", name: " " }] }, { put: [{ id: "a b", name: "x" }] }, { remove: [1] }, { remove: Array(2001).fill("a") }]) {
+      expect(typeof cleanChange(bad)).toBe("string");
+    }
+  });
+});
+
+it("answers only the site and local copies of it", () => {
+  expect(isAllowed("https://egeercin.github.io")).toBe(true);
+  expect(isAllowed("http://localhost:3001")).toBe(true);
+  for (const bad of ["", "null", "https://egeercin.github.io.evil.com", "http://localhost:3000.evil.com", "http://egeercin.github.io"]) {
+    expect(isAllowed(bad)).toBe(false);
+  }
 });

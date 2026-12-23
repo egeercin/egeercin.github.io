@@ -34,8 +34,11 @@ export class Limits extends DurableObject<Env> {
     ]);
   }
 
-  async takeArsenal(): Promise<Ticket> {
-    return this.take([["all", LIMITS.perDay, "day"]]);
+  /** Viewers share a password, so they get the public daily cap. The admin has only the overall one. */
+  async takeArsenal(isAdmin: boolean, ip: string): Promise<Ticket> {
+    const all: [string, number, Refusal] = ["all", LIMITS.perDay, "day"];
+    if (isAdmin) return this.take([all]);
+    return this.take([[`network:${await this.network(ip)}`, LIMITS.perNetworkPerDay, "network"], all]);
   }
 
   private take(accounts: [who: string, cap: number, refusal: Refusal][]): Ticket {
@@ -49,9 +52,9 @@ export class Limits extends DurableObject<Env> {
     if (day === utcDay()) this.counts.giveBack(day, who);
   }
 
-  /** Counted before the code is checked, so guesses sent together can't slip past the limit. */
-  async tryCode(ip: string): Promise<Ticket> {
-    return this.take([[`code:${await this.network(ip)}`, LIMITS.wrongCodesPerDay, "network"]]);
+  /** Counted before the password is checked, so guesses sent together can't slip past the limit. */
+  async tryPassword(ip: string): Promise<Ticket> {
+    return this.take([[`password:${await this.network(ip)}`, LIMITS.wrongPasswordsPerDay, "network"]]);
   }
 
   override async alarm() {

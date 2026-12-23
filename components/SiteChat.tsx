@@ -2,7 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AssistantError, askSite, type Message } from "@/lib/assistant";
+import { askSite, type Message } from "@/lib/assistant";
+import { WorkerError } from "@/lib/worker";
 import s from "./SiteChat.module.css";
 
 const PER_SESSION = 5;
@@ -83,7 +84,7 @@ export default function SiteChat() {
       save({ ...chat, messages: [...messages, { role: "assistant", content: reply.replaceAll("**", "") }], left });
     } catch (e) {
       // unanswered: put the question back, ready to send again
-      setChat({ ...chat, left: e instanceof AssistantError && e.limit ? 0 : chat.left });
+      setChat({ ...chat, left: e instanceof WorkerError && e.limit ? 0 : chat.left });
       setDraft(content);
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {

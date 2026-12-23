@@ -45,13 +45,18 @@ function Change({ proposal, parts }: { proposal: Proposal; parts: Part[] }) {
   );
 }
 
-/** Ask about the parts in plain words. Changes it suggests are saved only once approved. */
+/**
+ * Ask about the parts in plain words. Changes it suggests are saved only once
+ * approved; viewers never get any.
+ */
 export default function ArsenalAssistant({
-  code,
+  password,
+  canEdit,
   parts,
   onApply,
 }: {
-  code: string;
+  password: string;
+  canEdit: boolean;
   parts: Part[];
   onApply: (proposals: Proposal[]) => void;
 }) {
@@ -72,7 +77,7 @@ export default function ArsenalAssistant({
     setNote("");
     try {
       const messages: Message[] = [...history, { role: "user", content: question }];
-      const out = await askArsenal(code, messages, parts);
+      const out = await askArsenal(password, messages, parts);
       setHistory([...messages, { role: "assistant" as const, content: out.reply }].slice(-6));
       setAnswer({ question, reply: out.reply });
       setProposals(out.proposals);
@@ -102,10 +107,10 @@ export default function ArsenalAssistant({
       >
         <textarea
           rows={1}
-          maxLength={4000}
+          maxLength={canEdit ? 4000 : 500}
           className="field"
           aria-label="Ask about your parts"
-          placeholder="Ask, say “sort these”, or paste a list to add…"
+          placeholder={canEdit ? "Ask, say “sort these”, or paste a list to add…" : "Ask about the parts…"}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -159,7 +164,7 @@ export default function ArsenalAssistant({
               disabled={chosen.length === 0}
               onClick={() => {
                 onApply(chosen);
-                finish(`Saved ${chosen.length} ${chosen.length === 1 ? "change" : "changes"}.`);
+                finish(`${chosen.length} ${chosen.length === 1 ? "change" : "changes"} made.`);
               }}
             >
               save {chosen.length} {chosen.length === 1 ? "change" : "changes"}

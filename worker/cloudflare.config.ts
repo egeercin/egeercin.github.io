@@ -10,11 +10,15 @@ export default defineConfig({
     env: {
       // The hosted model has no local stand-in, so development calls the real one.
       AI: bindings.ai({ dev: { remote: true } }),
-      /** Opens the arsenal assistant. While unset, it is closed. */
-      ARSENAL_CODE: bindings.secret(),
+      // The two ways into the arsenal. The viewer can search and ask, never edit.
+      ADMIN_PASSWORD: bindings.secret(),
+      VIEWER_PASSWORD: bindings.secret(),
       // Skuleion keeps the count of the free allowance both sites share.
       GAME: bindings.durableObject({ worker: "skuleion", exportName: "GameServer" }),
     },
-    exports: { Limits: exports.durableObject({ storage: "sqlite" }) },
+    exports: {
+      Limits: exports.durableObject({ storage: "sqlite" }),
+      Arsenal: exports.durableObject({ storage: "sqlite" }),
+    },
   },
 });

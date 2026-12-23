@@ -1,20 +1,22 @@
 export const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
-/** Pages allowed to call this Worker. localhost is for trying the site before it is published. */
-export const ORIGINS = ["https://egeercin.github.io", "http://localhost:3000", "http://127.0.0.1:3000"];
+/** Pages allowed to call this Worker: the site, and local copies of it. */
+export const isAllowed = (origin: string) =>
+  origin === "https://egeercin.github.io" || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 
 export const LIMITS = {
   /** Public chat messages per browser session. */
   perSession: 5,
-  /** A new session is easy to start, so each network also has a daily cap. Loose: campus Wi-Fi shares addresses. */
+  /** A new session is easy to start, so each network also has a daily cap. Arsenal viewers have it too. Loose: campus Wi-Fi shares addresses. */
   perNetworkPerDay: 25,
-  /** Public chat and arsenal assistant together. Resets at 00:00 UTC. */
+  /** Every question, on the site and in the arsenal. Resets at 00:00 UTC. */
   perDay: 175,
-  wrongCodesPerDay: 20,
+  /** Per network. */
+  wrongPasswordsPerDay: 20,
 } as const;
 
 export const SIZES = {
-  bodyBytes: 256 * 1024,
+  bodyBytes: 1024 * 1024,
   /** Per message typed on the site. */
   chatChars: 500,
   chatReplyTokens: 350,

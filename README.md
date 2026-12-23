@@ -20,9 +20,9 @@ npm run build   # static export to out/
 | `app/` | Pages: home, work, project pages, about, contact |
 | `app/globals.css` | Colours, type, layout and animation |
 | `components/` | Shared pieces, such as the sidebar, project tiles and drawings |
-| `lib/arsenal.ts` | Storage, encryption and sync for the unlisted `/arsenal` parts inventory |
-| `lib/assistant.ts` | Calls to the AI behind the site chat and the arsenal assistant |
-| `worker/` | The AI's Cloudflare Worker, deployed separately. See `worker/README.md` for its limits |
+| `lib/arsenal.ts` | The private `/arsenal` parts list: login, edits and backups |
+| `lib/assistant.ts` | The site chat and the arsenal assistant |
+| `worker/` | The Cloudflare Worker behind both, deployed separately. See `worker/README.md` |
 | `public/` | Images and the CV |
 
 ## Deployment

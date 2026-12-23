@@ -1,21 +1,25 @@
 /**
- * The site's AI: a public chat about Ege's work, and the private assistant
- * for /arsenal. The site itself is static, so the model is called from here.
+ * What the static site can't do itself: the public chat about Ege's work, and
+ * the arsenal, a private parts list with an assistant.
  *
- *   POST /chat     { session, messages }          → { reply, left }
- *   GET  /arsenal                                 → { ok }  (is the code right?)
- *   POST /arsenal  { messages, parts }            → { reply, changes }
+ *   POST /chat           { session, messages }  → { reply, left }
+ *   GET  /arsenal                               → { role, parts }
+ *   POST /arsenal/parts  { put, remove }        → { ok }              admin only
+ *   POST /arsenal/ask    { messages }           → { reply, changes }  viewers get no changes
  *
- * Errors are { error }, worded to be shown as they are. Nothing said here is
- * stored or logged. See README.md for the limits.
+ * Arsenal requests carry one of the two passwords, checked every time, so
+ * hiding buttons on the site is never what protects the list. Errors are
+ * { error }, worded to be shown as they are. Questions are never stored or
+ * logged. See README.md for the limits.
  */
-import { LIMITS, ORIGINS, SIZES } from "./config.ts";
+import { LIMITS, SIZES, isAllowed } from "./config.ts";
 import type { Refusal } from "./counts.ts";
 import type { Ticket } from "./limits.ts";
 import { askModel, type Answer, type Ask, type SharedAllowance } from "./model.ts";
-import { BadRequest, allowedChanges, arsenalFormat, arsenalPrompt, chatPrompt, inventoryText, readMessages, sortChanges } from "./prompts.ts";
+import { BadRequest, allowedChanges, arsenalFormat, arsenalPrompt, chatPrompt, inventoryText, readMessages, sortChanges, viewerPrompt, withIds } from "./prompts.ts";
 
 export { Limits } from "./limits.ts";
+export { Arsenal } from "./parts.ts";
 
 const REFUSED: Record<Refusal, string> = {
   session: `That's all ${LIMITS.perSession} messages for this visit. For anything else, use the contact page.`,
@@ -51,6 +55,18 @@ async function sameText(a: string, b: string): Promise<boolean> {
   return crypto.subtle.timingSafeEqual(x, y);
 }
 
+async function roleOf(req: Request, env: Env): Promise<"admin" | "viewer" | null> {
+  let given = "";
+  try {
+    // percent-encoded by the site, as headers can't carry every character
+    given = decodeURIComponent((req.headers.get("Authorization") ?? "").replace(/^Bearer /, ""));
+  } catch {
+    // not one of ours
+  }
+  const [admin, viewer] = await Promise.all([sameText(given, env.ADMIN_PASSWORD), sameText(given, env.VIEWER_PASSWORD)]);
+  return admin ? "admin" : viewer ? "viewer" : null;
+}
+
 const ipOf = (req: Request) => req.headers.get("CF-Connecting-IP") ?? "";
 
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<{ status: number; body: object }> {
@@ -84,32 +100,55 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<{ s
     return { status: 200, body: { reply: out.text, left: "left" in ticket ? ticket.left : 0 } };
   }
 
-  if (path === "/arsenal" && (req.method === "GET" || req.method === "POST")) {
-    if (!env.ARSENAL_CODE) return { status: 403, body: { error: "The assistant is closed: no access code is set on the server." } };
-    const attempt = await limits.tryCode(ipOf(req));
-    if ("refused" in attempt) return { status: 429, body: { error: "Too many wrong codes. Try again tomorrow." } };
-    const given = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-    if (!(await sameText(given, env.ARSENAL_CODE))) return { status: 401, body: { error: "Wrong access code." } };
+  if (path === "/arsenal" || path.startsWith("/arsenal/")) {
+    if (!env.ADMIN_PASSWORD || !env.VIEWER_PASSWORD) {
+      return { status: 403, body: { error: "The arsenal is closed: its passwords aren't set on the server." } };
+    }
+    const ip = ipOf(req);
+    const attempt = await limits.tryPassword(ip);
+    if ("refused" in attempt) return { status: 429, body: { error: "Too many wrong passwords. Try again tomorrow." } };
+    const role = await roleOf(req, env);
+    if (!role) return { status: 401, body: { error: "Wrong password." } };
     await limits.giveBack(attempt.day, attempt.who);
-    if (req.method === "GET") return { status: 200, body: { ok: true } };
+    const isAdmin = role === "admin";
+    const arsenal = ctx.exports.Arsenal.getByName("ege");
 
-    const body = await readJson(req);
-    const messages = readMessages(body.messages, SIZES.arsenalChars, 7);
-    const system = arsenalPrompt(inventoryText(body.parts));
-    const out = await answer(await limits.takeArsenal(), {
-      messages: [{ role: "system", content: system }, ...messages],
-      max_tokens: SIZES.arsenalReplyTokens,
-      temperature: 0.2,
-      response_format: arsenalFormat,
-    });
-    if (!("text" in out)) return refusal(out);
-    const tooLong = { status: 502, body: { error: "That was too much for one answer. Ask for fewer parts at a time." } };
-    if (out.cut) return tooLong;
-    try {
-      const { task, reply, groups, changes } = JSON.parse(out.text) as Record<string, unknown>;
-      return { status: 200, body: { reply: String(reply ?? ""), changes: [...sortChanges(task, groups), ...allowedChanges(task, changes)] } };
-    } catch {
-      return { status: 502, body: { error: FAILED.error } };
+    switch (`${req.method} ${path}`) {
+      case "GET /arsenal":
+        return { status: 200, body: { role, parts: await arsenal.list() } };
+
+      case "POST /arsenal/parts": {
+        if (!isAdmin) return { status: 403, body: { error: "The viewer password can't make changes." } };
+        const problem = await arsenal.change(await readJson(req));
+        if (problem) throw new BadRequest(problem);
+        return { status: 200, body: { ok: true } };
+      }
+
+      case "POST /arsenal/ask": {
+        const { messages: raw } = await readJson(req);
+        const messages = readMessages(raw, isAdmin ? SIZES.arsenalChars : SIZES.chatChars, 7);
+        const parts = await arsenal.list();
+        const inventory = inventoryText(parts);
+        const system = isAdmin ? arsenalPrompt(inventory) : viewerPrompt(inventory);
+        const out = await answer(await limits.takeArsenal(isAdmin, ip), {
+          messages: [{ role: "system", content: system }, ...messages],
+          max_tokens: isAdmin ? SIZES.arsenalReplyTokens : SIZES.chatReplyTokens,
+          temperature: 0.2,
+          ...(isAdmin && { response_format: arsenalFormat }),
+        });
+        if (!("text" in out)) return refusal(out);
+        if (!isAdmin) return { status: 200, body: { reply: out.text, changes: [] } };
+        if (out.cut) {
+          return { status: 502, body: { error: "That was too much for one answer. Ask for fewer parts at a time." } };
+        }
+        try {
+          const { task, reply, groups, changes } = JSON.parse(out.text) as Record<string, unknown>;
+          const wanted = [...sortChanges(task, groups), ...allowedChanges(task, changes)];
+          return { status: 200, body: { reply: String(reply ?? ""), changes: withIds(wanted, parts) } };
+        } catch {
+          return { status: 502, body: { error: FAILED.error } };
+        }
+      }
     }
   }
 
@@ -119,7 +158,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<{ s
 export default {
   async fetch(req, env, ctx) {
     const origin = req.headers.get("Origin") ?? "";
-    if (!ORIGINS.includes(origin)) return Response.json({ error: "Not allowed." }, { status: 403 });
+    if (!isAllowed(origin)) return Response.json({ error: "Not allowed." }, { status: 403 });
     const headers = {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Headers": "Authorization, Content-Type",

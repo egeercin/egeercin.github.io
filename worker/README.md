@@ -1,20 +1,33 @@
 # egeercin-ai
 
-The AI behind the site's chat and the arsenal assistant: a Cloudflare Worker
-that calls Gemma 4 on Workers AI. The site is static, so this is the only part
-of it that runs on a server.
+The part of the site that needs a server: the chat, and the arsenal's parts list
+and assistant. A Cloudflare Worker that calls Gemma 4 on Workers AI.
+
+## Arsenal passwords
+
+| Password | Can do |
+|---|---|
+| `ADMIN_PASSWORD` | search, ask, add, edit, delete, import, export |
+| `VIEWER_PASSWORD` | search and ask |
+
+The Worker checks the password on every request, so a viewer can't edit by
+going around the page. The list is stored in the `Arsenal` Durable Object.
+Deleting that object or the Worker deletes the list, so export a backup now and
+then. After 20 wrong passwords in a day, a network is shut out until 00:00 UTC.
+
+To change a password, edit `.env.launch` and deploy again.
 
 ## Limits (`src/config.ts`)
 
 | Limit | Value |
 |---|---|
 | Public chat, per browser tab | 5 messages |
-| Public chat, per network per day | 25 messages |
+| Public chat and arsenal viewers, per network per day | 25 messages |
 | Everything together, per day | 175 messages |
 | Shared free allowance | stops at 7,000 of the account's 10,000 units a day |
 
 Days start at 00:00 UTC. Unanswered messages aren't counted. The arsenal
-assistant skips the first two limits, because it needs the access code.
+admin only has the overall limit.
 
 The free allowance belongs to the Cloudflare account, so skuleion uses it too.
 Skuleion keeps the one count (`server/allowance.ts` in that repo). This Worker
@@ -33,8 +46,8 @@ npx cf deploy --dry-run
 npx cf deploy --secrets-file .env.launch
 ```
 
-`.env.launch` (ignored by git) holds `ARSENAL_CODE=...`, the access code for the
-arsenal assistant. For local runs put the same line in `.env.local`, start
+`.env.launch` (ignored by git) holds the two passwords, one per line. Write a `$`
+in a value as `\$`. For local runs put passwords in `.env.local`, start
 skuleion with `npm run dev`, then `npm run dev` here, and start the site with
 `NEXT_PUBLIC_AI_URL=http://127.0.0.1:8788`. Local runs call the real model.
 
