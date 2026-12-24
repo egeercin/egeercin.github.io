@@ -1,8 +1,11 @@
 export const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
+/** The site's own addresses. The github.io one forwards to the first. */
+const SITE = ["https://egeercin.space", "https://www.egeercin.space", "https://egeercin.github.io"];
+
 /** Pages allowed to call this Worker: the site, and local copies of it. */
 export const isAllowed = (origin: string) =>
-  origin === "https://egeercin.github.io" || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+  SITE.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 
 export const LIMITS = {
   /** Public chat messages per browser session. */

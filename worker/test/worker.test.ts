@@ -138,9 +138,10 @@ describe("edits to the parts list", () => {
 });
 
 it("answers only the site and local copies of it", () => {
+  expect(isAllowed("https://egeercin.space")).toBe(true);
   expect(isAllowed("https://egeercin.github.io")).toBe(true);
   expect(isAllowed("http://localhost:3001")).toBe(true);
-  for (const bad of ["", "null", "https://egeercin.github.io.evil.com", "http://localhost:3000.evil.com", "http://egeercin.github.io"]) {
+  for (const bad of ["", "null", "https://egeercin.github.io.evil.com", "http://localhost:3000.evil.com", "http://egeercin.github.io", "http://egeercin.space", "https://egeercin.space.evil.com"]) {
     expect(isAllowed(bad)).toBe(false);
   }
 });

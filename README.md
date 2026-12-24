@@ -1,6 +1,6 @@
-# egeercin.github.io
+# egeercin.space
 
-My personal website: https://egeercin.github.io
+My personal website: https://egeercin.space (https://egeercin.github.io forwards there)
 
 Built with Next.js 16 (App Router), React 19 and Tailwind CSS 4, exported as a static site.
 
